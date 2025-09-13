@@ -2,7 +2,10 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "baseUrl": ".",
-    "paths": {"@/*": ["./src/*"]
+    "paths": {
+      "@/*": ["./src/*"],
+      "components/*": ["./src/components/*"],
+      "appComponents/*": ["./src/app/components/*"]
     },
     "allowJs": true,
     "incremental": true,
@@ -18,7 +21,9 @@
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
-    ".next/types/**/*.ts"
+    ".next/types/**/*.ts",
+    "src",
+    "src/types"
   ],
   "exclude": [
     "node_modules"
