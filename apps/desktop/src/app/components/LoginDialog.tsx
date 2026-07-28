@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import { utils as ethersUtils } from 'ethers';
+import { getAddress } from 'ethers';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
@@ -179,7 +179,7 @@ export function LoginDialog({
                       const [rawAddress] = await eth.request({ method: 'eth_requestAccounts' });
                       let address: string;
                       try {
-                        address = ethersUtils.getAddress(rawAddress);
+                        address = getAddress(rawAddress);
                       } catch {
                         setSiweErr(`Invalid wallet address: ${rawAddress}`);
                         setPhase('error');
@@ -208,12 +208,7 @@ export function LoginDialog({
                       } catch (err) {
                         console.error('Fallback /api/siwe/me error:', err);
                       }
-                      // If wallet is connected (or session existed already), consider this a success UX-wise
-                      if (siweSession?.address) {
-                        finishSuccess(siweSession)
-                        setSiweErr('')
-                        return
-                      }
+                      // If wallet is connected, consider this a success UX-wise
                       if (walletAddress) {
                         finishSuccess({ address: walletAddress, chainId: parseInt(network) })
                         setSiweErr('')
