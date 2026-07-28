@@ -132,9 +132,14 @@ function Sidebar({
   return (
     <aside className="w-[280px] border-r border-border bg-card/50 backdrop-blur-sm">
       <div className="flex items-center justify-between px-3 py-2">
-        <div className="flex items-center gap-2 font-extrabold">
-          <span className="w-2 h-2 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600" />
-          BitMail
+        <div className="flex items-center gap-2.5 font-bold">
+          <span
+            className="grid place-items-center w-7 h-7 rounded-lg text-[15px] font-extrabold text-primary-foreground bg-gradient-to-br from-[hsl(var(--primary)/0.92)] to-[hsl(var(--primary))] shadow-[0_2px_8px_hsl(var(--primary)/0.35),inset_0_1px_0_rgba(255,255,255,0.35)]"
+            aria-hidden
+          >
+            ₿
+          </span>
+          <span className="text-[16px] tracking-tight">Bit<span className="text-primary">Mail</span></span>
           <Badge className="ml-1 h-5 text-[11px] bg-[var(--badge-secondary-bg)] text-[var(--badge-secondary-fg)] border-[var(--badge-secondary-bg)]" variant="secondary">beta</Badge>
         </div>
         <Tooltip>
@@ -171,7 +176,7 @@ function Sidebar({
             <Separator className="my-2" />
             <div className="text-xs text-muted-foreground mt-2">Wallet</div>
             <div className="mt-1 flex gap-2 items-center">
-              <span className="truncate" title={pubkey || ''}>{(pubkey && shortAddress(pubkey)) || '—'}</span>
+              <span className="truncate font-mono text-[12px]" title={pubkey || ''}>{(pubkey && shortAddress(pubkey)) || '—'}</span>
               {pubkey && (<CopyButton value={pubkey} onCopy={() => logEvent('wallet.copy.sidebar')} />)}
             </div>
             {!pubkey && (
@@ -269,9 +274,17 @@ function MailList({ items, onSelect, selectedId, q, meta, drafts, selectedFolder
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 justify-between">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="truncate">{highlight(m.from, q)}</span>
+                      <span className="truncate font-medium">{highlight(m.from, q)}</span>
                       {badge && (
-                        <Badge className="h-5 bg-[var(--badge-bg)] text-[var(--badge-fg)] border-[var(--badge-bg)]" variant={badge === 'Draft' ? 'secondary' : 'default'}>{badge}</Badge>
+                        badge === 'Verified' ? (
+                          <Badge className="h-5 gap-1 border-transparent bg-[var(--verify-soft)] text-[var(--verify)]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-current" />Verified
+                          </Badge>
+                        ) : badge === 'On-chain' ? (
+                          <Badge className="h-5 font-mono border-[hsl(var(--primary)/0.34)] bg-[hsl(var(--primary)/0.12)] text-primary">on-chain</Badge>
+                        ) : (
+                          <Badge className="h-5 bg-[var(--badge-bg)] text-[var(--badge-fg)] border-[var(--badge-bg)]" variant={badge === 'Draft' ? 'secondary' : 'default'}>{badge}</Badge>
+                        )
                       )}
                       {mm.chain && (
                         <Badge className="h-5 bg-[var(--badge-secondary-bg)] text-[var(--badge-secondary-fg)] border-[var(--badge-secondary-bg)]" variant="secondary">{mm.chain}</Badge>

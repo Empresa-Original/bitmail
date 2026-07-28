@@ -219,7 +219,7 @@ export function LoginDialog({
                       setBusy(false); onEndCheck?.();
                     }
                   }}
-                  className="bg-gradient-to-r from-blue-600 to-purple-600 text-white"
+                  className="bg-gradient-to-b from-[hsl(var(--primary)/0.92)] to-[hsl(var(--primary))] text-primary-foreground font-semibold"
                 >{busy ? (phase === 'signing' ? 'Signing…' : phase === 'verifying' ? 'Verifying…' : 'Connecting…') : (walletAddress ? 'Sign message' : 'Connect & sign')}</Button>
                 <Button
                   variant="outline"
