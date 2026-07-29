@@ -6,7 +6,8 @@
   "main": "electron/main.js",
   "scripts": {
     "dev": "concurrently -n next,electron -c blue,green \"next dev -p 3000\" \"wait-on tcp:3000 && electron .\"",
-    "build": "next build && electron-builder",
+    "build": "next build",
+    "package": "next build && electron-builder",
     "lint": "next lint"
   },
   "dependencies": {
@@ -22,11 +23,11 @@
     "@radix-ui/react-tooltip": "^1.2.8",
     "cmdk": "^1.1.1",
     "lucide-react": "^0.542.0",
-    "siwe": "^2.3.2",
     "next": "14.2.12",
     "next-themes": "^0.4.4",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "siwe": "^2.3.2",
     "vaul": "^1.1.2"
   },
   "devDependencies": {
@@ -39,6 +40,8 @@
     "concurrently": "^8.2.2",
     "electron": "^30.0.9",
     "electron-builder": "^24.13.3",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "14.2.12",
     "postcss": "^8.5.6",
     "tailwind-merge": "^3.3.1",
     "tailwindcss": "^3.4.17",

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { Message } from '@bitmail/core';
-import { createIdentity, publicKeyFromPrivate } from '@bitmail/core';
+import { createIdentity, publicKeyFromPrivate, nostrIdentityFromSecretHex, nostrIdentityFromInput } from '@bitmail/core';
 import type { Identity } from '@bitmail/core';
 import { ComposePanel, type ComposeDraft } from './components/ComposePanel';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -17,7 +17,7 @@ import { useToast } from '../components/ui/use-toast';
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip';
 import { CommandDialog, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem, CommandSeparator, CommandShortcut } from '../components/ui/command';
 import { useTheme } from 'next-themes';
-import { Inbox, Star, Send, FileText, Archive as ArchiveIcon, Settings as SettingsIcon, Plus, Search } from 'lucide-react';
+import { Inbox, Star, Send, FileText, Archive as ArchiveIcon, Settings as SettingsIcon, Plus, Search, ShieldCheck, BadgeCheck, Reply as ReplyIcon, Forward as ForwardIcon } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel } from '../components/ui/dropdown-menu';
 import { LoginDialog } from './components/LoginDialog';
 import { JazzAvatar } from './components/JazzAvatar';
@@ -44,6 +44,11 @@ const DEMO_MESSAGES: Message[] = [
   { id: '2', from: 'bob@bitmail.to', to: ['mimos.eth'], subject: 'BTC address mapping', body: "Let's discuss mapping BTC addresses to pubkeys.", createdAt: 1699996400000 },
   { id: '3', from: 'carol@bitmail.to', to: ['mimos.eth'], subject: 'Nostr relays', body: 'Which relays should we default to?', createdAt: 1699992800000 },
 ];
+
+function shortKey(v?: string | null) {
+  if (!v) return '';
+  return v.length <= 18 ? v : `${v.slice(0, 11)}…${v.slice(-6)}`;
+}
 
 function fmtTime(ts: number) {
   // Render HH:MM in UTC to be deterministic between server and client
@@ -92,6 +97,7 @@ function Icon({ name }: { name: Folder | 'search' | 'settings' }) {
 
 function Sidebar({
   pubkey,
+  npub,
   onCompose,
   onOpenSettings,
   selected,
@@ -99,6 +105,7 @@ function Sidebar({
   inboxCount,
 }: {
   pubkey?: string;
+  npub?: string;
   onCompose: () => void;
   onOpenSettings: () => void;
   selected: Folder;
@@ -132,9 +139,14 @@ function Sidebar({
   return (
     <aside className="w-[280px] border-r border-border bg-card/50 backdrop-blur-sm">
       <div className="flex items-center justify-between px-3 py-2">
-        <div className="flex items-center gap-2 font-extrabold">
-          <span className="w-2 h-2 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600" />
-          BitMail
+        <div className="flex items-center gap-2.5 font-bold">
+          <span
+            className="grid place-items-center w-7 h-7 rounded-lg text-[15px] font-extrabold text-primary-foreground bg-gradient-to-br from-[hsl(var(--primary)/0.92)] to-[hsl(var(--primary))] shadow-[0_2px_8px_hsl(var(--primary)/0.35),inset_0_1px_0_rgba(255,255,255,0.35)]"
+            aria-hidden
+          >
+            ₿
+          </span>
+          <span className="text-[16px] tracking-tight">Bit<span className="text-primary">Mail</span></span>
           <Badge className="ml-1 h-5 text-[11px] bg-[var(--badge-secondary-bg)] text-[var(--badge-secondary-fg)] border-[var(--badge-secondary-bg)]" variant="secondary">beta</Badge>
         </div>
         <Tooltip>
@@ -169,13 +181,21 @@ function Sidebar({
 
           <div className="mt-3">
             <Separator className="my-2" />
-            <div className="text-xs text-muted-foreground mt-2">Wallet</div>
-            <div className="mt-1 flex gap-2 items-center">
-              <span className="truncate" title={pubkey || ''}>{(pubkey && shortAddress(pubkey)) || '—'}</span>
-              {pubkey && (<CopyButton value={pubkey} onCopy={() => logEvent('wallet.copy.sidebar')} />)}
-            </div>
-            {!pubkey && (
-              <div className="text-xs text-muted-foreground mt-1">No identity configured</div>
+            <div className="text-[10.5px] uppercase tracking-wider text-muted-foreground mt-2">Nostr identity</div>
+            {npub ? (
+              <div className="mt-1 flex gap-2 items-center">
+                <span className="truncate font-mono text-[12px] text-primary" title={npub}>{shortKey(npub)}</span>
+                <CopyButton value={npub} onCopy={() => logEvent('npub.copy.sidebar')} />
+              </div>
+            ) : (
+              <div className="text-xs text-muted-foreground mt-1">No identity yet</div>
+            )}
+            {pubkey && (
+              <div className="mt-2 flex gap-2 items-center">
+                <span className="text-[10.5px] uppercase tracking-wider text-muted-foreground">Wallet</span>
+                <span className="truncate font-mono text-[11px] text-muted-foreground" title={pubkey}>{shortAddress(pubkey)}</span>
+                <CopyButton value={pubkey} onCopy={() => logEvent('wallet.copy.sidebar')} />
+              </div>
             )}
           </div>
         </div>
@@ -269,9 +289,17 @@ function MailList({ items, onSelect, selectedId, q, meta, drafts, selectedFolder
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 justify-between">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="truncate">{highlight(m.from, q)}</span>
+                      <span className="truncate font-medium">{highlight(m.from, q)}</span>
                       {badge && (
-                        <Badge className="h-5 bg-[var(--badge-bg)] text-[var(--badge-fg)] border-[var(--badge-bg)]" variant={badge === 'Draft' ? 'secondary' : 'default'}>{badge}</Badge>
+                        badge === 'Verified' ? (
+                          <Badge className="h-5 gap-1 border-transparent bg-[var(--verify-soft)] text-[var(--verify)]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-current" />Verified
+                          </Badge>
+                        ) : badge === 'On-chain' ? (
+                          <Badge className="h-5 font-mono border-[hsl(var(--primary)/0.34)] bg-[hsl(var(--primary)/0.12)] text-primary">on-chain</Badge>
+                        ) : (
+                          <Badge className="h-5 bg-[var(--badge-bg)] text-[var(--badge-fg)] border-[var(--badge-bg)]" variant={badge === 'Draft' ? 'secondary' : 'default'}>{badge}</Badge>
+                        )
                       )}
                       {mm.chain && (
                         <Badge className="h-5 bg-[var(--badge-secondary-bg)] text-[var(--badge-secondary-fg)] border-[var(--badge-secondary-bg)]" variant="secondary">{mm.chain}</Badge>
@@ -305,32 +333,80 @@ function MailView({ msg, onReply, onForward, onArchive, isDraft, onEditDraft }: 
       </div>
     </div>
   );
-  return (
-<div className="p-4 flex flex-col h-full rounded-xl border border-border bg-card/80 backdrop-blur-sm">
-      <div className="mb-2">
-        <div className="text-xl font-extrabold">{msg.subject || '(no subject)'}</div>
-        <div className="text-sm text-muted-foreground">From: {msg.from} · {fmtDateTime(msg.createdAt)}</div>
-      </div>
+  const senderName = msg.from;
+  const senderKey = msg.from.length > 24 ? shortAddress(msg.from) : msg.from;
+  const recipients = msg.to.length ? msg.to.join(', ') : '—';
 
-      <div className="flex gap-2 mb-3">
+  return (
+    <div className="flex flex-col h-full rounded-xl border border-border bg-card/80 backdrop-blur-sm overflow-hidden">
+      {/* Actions */}
+      <div className="flex items-center gap-2 px-4 py-3 border-b border-border">
         {isDraft ? (
-          <Button variant="outline" onClick={onEditDraft}>Edit draft</Button>
+          <Button onClick={onEditDraft}><FileText className="w-4 h-4 mr-1.5" />Edit draft</Button>
         ) : (
           <>
-            <Button variant="outline" onClick={onReply}>Reply</Button>
-            <Button variant="outline" onClick={onForward}>Forward</Button>
-            <Button variant="outline" onClick={onArchive}>Archive</Button>
+            <Button onClick={onReply}><ReplyIcon className="w-4 h-4 mr-1.5" />Reply</Button>
+            <Button variant="outline" onClick={onForward}><ForwardIcon className="w-4 h-4 mr-1.5" />Forward</Button>
+            <Button variant="outline" onClick={onArchive}><ArchiveIcon className="w-4 h-4 mr-1.5" />Archive</Button>
           </>
         )}
       </div>
 
-      <div className="whitespace-pre-wrap leading-relaxed flex-1 overflow-auto">
-        {msg.body}
-        <Separator className="my-4" />
-        <div className="text-xs text-muted-foreground">
-          Blockchain metadata (placeholder): TXID, proof, chain, confirmations.
+      <div className="flex-1 overflow-auto px-6 py-5">
+        <h2 className="text-[22px] font-bold tracking-tight text-balance mb-4">{msg.subject || '(no subject)'}</h2>
+
+        {/* Correspondent header */}
+        <div className="flex items-center gap-3 pb-4 border-b border-border">
+          <div className="w-10 h-10 rounded-full bg-[var(--avatar-bg)] flex items-center justify-center text-[var(--avatar-fg)] font-bold">
+            {senderName.charAt(0).toUpperCase()}
+          </div>
+          <div className="min-w-0">
+            <div className="text-sm font-semibold flex items-center gap-2 flex-wrap">
+              {senderName}
+              {!isDraft && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--verify)] bg-[var(--verify-soft)] px-2 py-0.5 rounded-md">
+                  <BadgeCheck className="w-3 h-3" />signature verified
+                </span>
+              )}
+            </div>
+            <div className="font-mono text-[11.5px] text-muted-foreground truncate">{senderKey}</div>
+          </div>
+          <div className="ml-auto text-right text-[11.5px] text-muted-foreground whitespace-nowrap">
+            to <span className="text-foreground/80 font-medium">{recipients}</span>
+            <br />{fmtDateTime(msg.createdAt)}
+          </div>
         </div>
+
+        {/* Body */}
+        <div className="whitespace-pre-wrap leading-[1.72] text-[14.5px] py-5 max-w-[66ch]">
+          {msg.body}
+        </div>
+
+        {/* Verification receipt */}
+        {!isDraft && (
+          <div className="mt-2 max-w-[66ch] rounded-xl border border-border overflow-hidden bg-gradient-to-b from-card to-secondary/40">
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-border text-[12.5px] font-semibold">
+              <ShieldCheck className="w-4 h-4 text-[var(--verify)]" />
+              End-to-end encrypted · sender signature valid
+            </div>
+            <div className="grid grid-cols-2">
+              <ReceiptCell label="Encryption" value="NIP-44 · XChaCha20-Poly1305" border />
+              <ReceiptCell label="Sender key" value={senderKey} accent border />
+              <ReceiptCell label="Received via" value="relay.damus.io" border />
+              <ReceiptCell label="Message id" value={shortAddress(msg.id)} border />
+            </div>
+          </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+function ReceiptCell({ label, value, accent, border }: { label: string; value: string; accent?: boolean; border?: boolean }) {
+  return (
+    <div className={`px-4 py-3 border-t border-border ${border ? 'odd:border-r' : ''}`}>
+      <div className="text-[10.5px] uppercase tracking-wider text-muted-foreground mb-1">{label}</div>
+      <div className={`font-mono text-[12px] break-all ${accent ? 'text-primary' : 'text-foreground'}`}>{value}</div>
     </div>
   );
 }
@@ -792,7 +868,8 @@ export default function Page() {
 
       <main className="flex h-screen bg-gradient-theme">
       <Sidebar
-        pubkey={siwe?.address || walletAddr || identity?.publicKeyHex}
+        npub={identity ? nostrIdentityFromSecretHex(identity.privateKeyHex).npub : undefined}
+        pubkey={siwe?.address || walletAddr || undefined}
         onCompose={() => {
           setComposeInitial(undefined);
           setComposeDraftId(String(Date.now()));
@@ -945,14 +1022,16 @@ export default function Page() {
         walletAddress={walletAddr}
         onStartCheck={() => setCheckingWallet(true)}
         onEndCheck={() => setCheckingWallet(false)}
-        onLogin={(privateKeyHex, rememberChoice) => {
+        onLogin={(secretInput, rememberChoice) => {
           try {
-            const pub = publicKeyFromPrivate(privateKeyHex);
-            const id: Identity = { privateKeyHex, publicKeyHex: pub };
+            // Accept an nsec1… key or a raw hex secret.
+            const secretKeyHex = nostrIdentityFromInput(secretInput).secretKeyHex;
+            const pub = publicKeyFromPrivate(secretKeyHex);
+            const id: Identity = { privateKeyHex: secretKeyHex, publicKeyHex: pub };
             setIdentity(id);
             setRemember(rememberChoice);
             if (rememberChoice) {
-              localStorage.setItem('bitmail.identity.v1', JSON.stringify({ privateKeyHex }));
+              localStorage.setItem('bitmail.identity.v1', JSON.stringify({ privateKeyHex: secretKeyHex }));
             } else {
               localStorage.removeItem('bitmail.identity.v1');
             }

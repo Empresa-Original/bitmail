@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import { utils as ethersUtils } from 'ethers';
+import { getAddress } from 'ethers';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
@@ -129,7 +129,10 @@ export function LoginDialog({
     }
   }, [open])
 
-  const looksHex = /^[0-9a-fA-F]+$/.test(key) && key.length >= 64;
+  const trimmedKey = key.trim();
+  const looksHex = /^(0x)?[0-9a-fA-F]{64}$/.test(trimmedKey);
+  const looksNsec = /^nsec1[0-9a-z]+$/i.test(trimmedKey);
+  const keyValid = looksHex || looksNsec;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -179,7 +182,7 @@ export function LoginDialog({
                       const [rawAddress] = await eth.request({ method: 'eth_requestAccounts' });
                       let address: string;
                       try {
-                        address = ethersUtils.getAddress(rawAddress);
+                        address = getAddress(rawAddress);
                       } catch {
                         setSiweErr(`Invalid wallet address: ${rawAddress}`);
                         setPhase('error');
@@ -208,12 +211,7 @@ export function LoginDialog({
                       } catch (err) {
                         console.error('Fallback /api/siwe/me error:', err);
                       }
-                      // If wallet is connected (or session existed already), consider this a success UX-wise
-                      if (siweSession?.address) {
-                        finishSuccess(siweSession)
-                        setSiweErr('')
-                        return
-                      }
+                      // If wallet is connected, consider this a success UX-wise
                       if (walletAddress) {
                         finishSuccess({ address: walletAddress, chainId: parseInt(network) })
                         setSiweErr('')
@@ -224,7 +222,7 @@ export function LoginDialog({
                       setBusy(false); onEndCheck?.();
                     }
                   }}
-                  className="bg-gradient-to-r from-blue-600 to-purple-600 text-white"
+                  className="bg-gradient-to-b from-[hsl(var(--primary)/0.92)] to-[hsl(var(--primary))] text-primary-foreground font-semibold"
                 >{busy ? (phase === 'signing' ? 'Signing…' : phase === 'verifying' ? 'Verifying…' : 'Connecting…') : (walletAddress ? 'Sign message' : 'Connect & sign')}</Button>
                 <Button
                   variant="outline"
@@ -273,10 +271,10 @@ export function LoginDialog({
         {tab === 'key' && (
           <div className="grid gap-3 py-2">
             <div className="grid gap-1">
-              <label className="text-sm text-muted-foreground">Private key</label>
-              <Input value={key} onChange={(e) => setKey(e.target.value.trim())} placeholder="hex-encoded private key" />
-              {!looksHex && key && (
-                <div className="text-xs text-muted-foreground">Expecting a hex string, 64+ chars.</div>
+              <label className="text-sm text-muted-foreground">Nostr secret key</label>
+              <Input value={key} onChange={(e) => setKey(e.target.value.trim())} placeholder="nsec1… or 64-char hex" className="font-mono" />
+              {!keyValid && key && (
+                <div className="text-xs text-muted-foreground">Expecting an nsec1… key or a 64-character hex secret.</div>
               )}
             </div>
             <div className="flex items-center gap-2">
@@ -285,7 +283,7 @@ export function LoginDialog({
             </div>
             <div className="flex gap-2 justify-end">
               <Button variant="outline" onClick={() => { logEvent('key.generate'); onGenerate(remember) }}>Generate new</Button>
-              <Button onClick={() => { logEvent('key.login'); onLogin(key, remember) }} disabled={!looksHex}>Log in</Button>
+              <Button onClick={() => { logEvent('key.login'); onLogin(trimmedKey, remember) }} disabled={!keyValid}>Log in</Button>
             </div>
           </div>
         )}

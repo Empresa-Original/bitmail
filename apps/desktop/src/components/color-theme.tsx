@@ -35,7 +35,6 @@ export function ColorThemeProvider({ children }: { children: React.ReactNode }) 
       const saved = localStorage.getItem(STORAGE_KEY) as AccentTheme | null
       if (saved) {
         const migrate: Record<string, AccentTheme> = { violet: 'purple', yellow: 'amber', red: 'rose' }
-        // @ts-expect-error runtime migration from older keys
         setAccentState(migrate[saved] ?? saved)
       }
       const savedMode = localStorage.getItem(MODE_KEY) as UiMode | null

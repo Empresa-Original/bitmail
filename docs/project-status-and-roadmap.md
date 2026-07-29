@@ -87,15 +87,19 @@ Goal: make the repo safe and pleasant to build on before adding features.
   `test` task is no longer a lie.
 - **Exit criteria:** clean `git status` after a build; CI green on push.
 
-### Phase 1 — Nostr identity (replaces SIWE as primary sign-in)
+### Phase 1 — Nostr identity (replaces SIWE as primary sign-in) — _in progress_
 Goal: a BitMail account is a Nostr keypair, created or imported locally.
-- Flesh out `packages/core`: generate/import a Nostr key, derive `npub`/`nsec`,
-  encode/decode (NIP-19).
-- New login flow: create key (stored encrypted at rest) or import `nsec`; keep
-  SIWE behind a "link an EVM wallet (optional)" affordance.
-- Show the account as `npub…` in the header/settings, with copy.
+- [x] Flesh out `packages/core`: generate/import a Nostr key, derive `npub`/`nsec`,
+  encode/decode (NIP-19). Implemented in `packages/core/src/nostr.ts` with an
+  externally-verified test suite (BIP-340 derivation vector + NIP-19 bech32).
+- [x] Login flow accepts an `nsec1…` key or raw hex; the account is shown as
+  `npub…` (monospace, copyable) in the sidebar. SIWE/EVM stays as an optional
+  "Connect wallet" affordance.
+- [ ] Encrypt the secret key at rest (currently persisted as hex in
+  `localStorage`, same as before — needs an OS-keystore/passphrase wrapper).
+- [ ] Surface `npub` + key backup in the Settings panel.
 - **Exit criteria:** a user can create an identity with no EVM wallet present and
-  see their `npub`.
+  see their `npub`. ✅ (at-rest encryption + settings backup still open)
 
 ### Phase 2 — Real transport: send & receive over Nostr (the headline milestone)
 Goal: two BitMail clients on a shared relay can exchange a message.
