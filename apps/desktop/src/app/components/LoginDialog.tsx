@@ -129,7 +129,10 @@ export function LoginDialog({
     }
   }, [open])
 
-  const looksHex = /^[0-9a-fA-F]+$/.test(key) && key.length >= 64;
+  const trimmedKey = key.trim();
+  const looksHex = /^(0x)?[0-9a-fA-F]{64}$/.test(trimmedKey);
+  const looksNsec = /^nsec1[0-9a-z]+$/i.test(trimmedKey);
+  const keyValid = looksHex || looksNsec;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -268,10 +271,10 @@ export function LoginDialog({
         {tab === 'key' && (
           <div className="grid gap-3 py-2">
             <div className="grid gap-1">
-              <label className="text-sm text-muted-foreground">Private key</label>
-              <Input value={key} onChange={(e) => setKey(e.target.value.trim())} placeholder="hex-encoded private key" />
-              {!looksHex && key && (
-                <div className="text-xs text-muted-foreground">Expecting a hex string, 64+ chars.</div>
+              <label className="text-sm text-muted-foreground">Nostr secret key</label>
+              <Input value={key} onChange={(e) => setKey(e.target.value.trim())} placeholder="nsec1… or 64-char hex" className="font-mono" />
+              {!keyValid && key && (
+                <div className="text-xs text-muted-foreground">Expecting an nsec1… key or a 64-character hex secret.</div>
               )}
             </div>
             <div className="flex items-center gap-2">
@@ -280,7 +283,7 @@ export function LoginDialog({
             </div>
             <div className="flex gap-2 justify-end">
               <Button variant="outline" onClick={() => { logEvent('key.generate'); onGenerate(remember) }}>Generate new</Button>
-              <Button onClick={() => { logEvent('key.login'); onLogin(key, remember) }} disabled={!looksHex}>Log in</Button>
+              <Button onClick={() => { logEvent('key.login'); onLogin(trimmedKey, remember) }} disabled={!keyValid}>Log in</Button>
             </div>
           </div>
         )}

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { Message } from '@bitmail/core';
-import { createIdentity, publicKeyFromPrivate } from '@bitmail/core';
+import { createIdentity, publicKeyFromPrivate, nostrIdentityFromSecretHex, nostrIdentityFromInput } from '@bitmail/core';
 import type { Identity } from '@bitmail/core';
 import { ComposePanel, type ComposeDraft } from './components/ComposePanel';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -44,6 +44,11 @@ const DEMO_MESSAGES: Message[] = [
   { id: '2', from: 'bob@bitmail.to', to: ['mimos.eth'], subject: 'BTC address mapping', body: "Let's discuss mapping BTC addresses to pubkeys.", createdAt: 1699996400000 },
   { id: '3', from: 'carol@bitmail.to', to: ['mimos.eth'], subject: 'Nostr relays', body: 'Which relays should we default to?', createdAt: 1699992800000 },
 ];
+
+function shortKey(v?: string | null) {
+  if (!v) return '';
+  return v.length <= 18 ? v : `${v.slice(0, 11)}…${v.slice(-6)}`;
+}
 
 function fmtTime(ts: number) {
   // Render HH:MM in UTC to be deterministic between server and client
@@ -92,6 +97,7 @@ function Icon({ name }: { name: Folder | 'search' | 'settings' }) {
 
 function Sidebar({
   pubkey,
+  npub,
   onCompose,
   onOpenSettings,
   selected,
@@ -99,6 +105,7 @@ function Sidebar({
   inboxCount,
 }: {
   pubkey?: string;
+  npub?: string;
   onCompose: () => void;
   onOpenSettings: () => void;
   selected: Folder;
@@ -174,13 +181,21 @@ function Sidebar({
 
           <div className="mt-3">
             <Separator className="my-2" />
-            <div className="text-xs text-muted-foreground mt-2">Wallet</div>
-            <div className="mt-1 flex gap-2 items-center">
-              <span className="truncate font-mono text-[12px]" title={pubkey || ''}>{(pubkey && shortAddress(pubkey)) || '—'}</span>
-              {pubkey && (<CopyButton value={pubkey} onCopy={() => logEvent('wallet.copy.sidebar')} />)}
-            </div>
-            {!pubkey && (
-              <div className="text-xs text-muted-foreground mt-1">No identity configured</div>
+            <div className="text-[10.5px] uppercase tracking-wider text-muted-foreground mt-2">Nostr identity</div>
+            {npub ? (
+              <div className="mt-1 flex gap-2 items-center">
+                <span className="truncate font-mono text-[12px] text-primary" title={npub}>{shortKey(npub)}</span>
+                <CopyButton value={npub} onCopy={() => logEvent('npub.copy.sidebar')} />
+              </div>
+            ) : (
+              <div className="text-xs text-muted-foreground mt-1">No identity yet</div>
+            )}
+            {pubkey && (
+              <div className="mt-2 flex gap-2 items-center">
+                <span className="text-[10.5px] uppercase tracking-wider text-muted-foreground">Wallet</span>
+                <span className="truncate font-mono text-[11px] text-muted-foreground" title={pubkey}>{shortAddress(pubkey)}</span>
+                <CopyButton value={pubkey} onCopy={() => logEvent('wallet.copy.sidebar')} />
+              </div>
             )}
           </div>
         </div>
@@ -853,7 +868,8 @@ export default function Page() {
 
       <main className="flex h-screen bg-gradient-theme">
       <Sidebar
-        pubkey={siwe?.address || walletAddr || identity?.publicKeyHex}
+        npub={identity ? nostrIdentityFromSecretHex(identity.privateKeyHex).npub : undefined}
+        pubkey={siwe?.address || walletAddr || undefined}
         onCompose={() => {
           setComposeInitial(undefined);
           setComposeDraftId(String(Date.now()));
@@ -1006,14 +1022,16 @@ export default function Page() {
         walletAddress={walletAddr}
         onStartCheck={() => setCheckingWallet(true)}
         onEndCheck={() => setCheckingWallet(false)}
-        onLogin={(privateKeyHex, rememberChoice) => {
+        onLogin={(secretInput, rememberChoice) => {
           try {
-            const pub = publicKeyFromPrivate(privateKeyHex);
-            const id: Identity = { privateKeyHex, publicKeyHex: pub };
+            // Accept an nsec1… key or a raw hex secret.
+            const secretKeyHex = nostrIdentityFromInput(secretInput).secretKeyHex;
+            const pub = publicKeyFromPrivate(secretKeyHex);
+            const id: Identity = { privateKeyHex: secretKeyHex, publicKeyHex: pub };
             setIdentity(id);
             setRemember(rememberChoice);
             if (rememberChoice) {
-              localStorage.setItem('bitmail.identity.v1', JSON.stringify({ privateKeyHex }));
+              localStorage.setItem('bitmail.identity.v1', JSON.stringify({ privateKeyHex: secretKeyHex }));
             } else {
               localStorage.removeItem('bitmail.identity.v1');
             }
